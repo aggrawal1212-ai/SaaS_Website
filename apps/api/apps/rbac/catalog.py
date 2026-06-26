@@ -1,0 +1,200 @@
+"""Permission catalog and system roles (project plan sections 21.2-21.4).
+
+Note: grants marked 'S' (scoped) in the matrix are seeded as granted here;
+object-level scoping (department / own-profile) is enforced in a later phase.
+"""
+
+# (code, name, module_code)
+PERMISSIONS = [
+    ("platform.manage_tenants", "Create/update/suspend tenants", "tenants"),
+    ("platform.manage_modules", "Manage global module catalog", "modules"),
+    ("platform.view_all_audits", "View platform audit logs", "audit"),
+    ("platform.impersonate_support", "Support access to tenant with logging", "support"),
+    ("tenant.view_settings", "View tenant settings", "tenants"),
+    ("tenant.update_settings", "Update tenant settings", "tenants"),
+    ("tenant.manage_domains", "Manage tenant domains", "tenants"),
+    ("tenant.update_theme", "Update logo, colors, public branding", "theme"),
+    ("tenant.manage_modules", "Enable/disable optional tenant modules", "modules"),
+    ("website.view", "View website builder configuration", "website"),
+    ("website.configure", "Manage website configuration and presets", "website"),
+    ("website.theme.manage", "Manage website theme and brand settings", "website"),
+    ("website.navigation.manage", "Manage website navigation", "website"),
+    ("website.footer.manage", "Manage website footer", "website"),
+    ("website.homepage.manage", "Manage homepage builder sections", "website"),
+    ("website.pages.create", "Create website structured pages", "website"),
+    ("website.pages.edit", "Edit website structured pages and translations", "website"),
+    ("website.pages.review", "Review website pages", "website"),
+    ("website.pages.publish", "Publish website pages", "website"),
+    ("website.pages.archive", "Archive website pages", "website"),
+    ("website.notices.manage", "Manage website notices", "website"),
+    ("website.documents.manage", "Manage website documents", "website"),
+    ("website.blocks.manage", "Manage reusable website content blocks", "website"),
+    ("website.compliance.view", "View website compliance panels", "website"),
+    ("website.compliance.edit", "Edit website compliance display settings", "website"),
+    ("website.compliance.approve", "Approve website compliance content", "website"),
+    ("website.compliance.publish", "Publish website compliance content", "website"),
+    ("website.preview", "Preview unpublished website changes", "website"),
+    ("website.rollback", "Rollback website published versions", "website"),
+    ("website.health.view", "View website health checks", "website"),
+    ("users.view", "View tenant users", "accounts"),
+    ("users.invite", "Invite tenant users", "accounts"),
+    ("users.update", "Update tenant users", "accounts"),
+    ("users.suspend", "Suspend tenant users", "accounts"),
+    ("roles.view", "View roles", "rbac"),
+    ("roles.manage", "Create/update tenant roles", "rbac"),
+    ("disclosures.view", "View disclosure dashboard", "disclosures"),
+    ("disclosures.create", "Create disclosure draft", "disclosures"),
+    ("disclosures.edit", "Edit disclosure content", "disclosures"),
+    ("disclosures.submit", "Submit for review", "disclosures"),
+    ("disclosures.request_changes", "Request changes", "disclosures"),
+    ("disclosures.approve", "Approve disclosure", "disclosures"),
+    ("disclosures.publish", "Publish disclosure publicly", "disclosures"),
+    ("disclosures.mark_not_applicable", "Mark item not applicable", "disclosures"),
+    ("disclosures.archive", "Archive disclosure version", "disclosures"),
+    ("documents.upload", "Upload documents", "documents"),
+    ("documents.view_private", "View tenant-private documents", "documents"),
+    ("documents.publish", "Make document public", "documents"),
+    ("documents.archive", "Archive documents", "documents"),
+    ("documents.view_restricted", "View restricted documents", "documents"),
+    ("public_pages.create", "Create public pages", "public_site"),
+    ("public_pages.edit", "Edit public pages", "public_site"),
+    ("public_pages.publish", "Publish public pages", "public_site"),
+    ("notices.create", "Create notices", "public_site"),
+    ("notices.publish", "Publish notices", "public_site"),
+    ("gallery.manage", "Manage gallery", "gallery"),
+    ("academics.manage_departments", "Manage departments", "academics"),
+    ("academics.manage_programs", "Manage programs", "academics"),
+    ("academics.manage_calendar", "Manage academic calendar", "academics"),
+    ("people.manage_profiles", "Manage people profiles", "people"),
+    ("committees.manage", "Manage committees", "committees"),
+    ("contact.manage_directory", "Manage telephone directory", "contact"),
+    ("audit.view_tenant", "View tenant audit logs", "audit"),
+    ("notifications.view", "View own in-app notifications", "notifications"),
+    ("notifications.update", "Mark/archive own in-app notifications", "notifications"),
+    ("notifications.generate", "Generate tenant review reminders", "notifications"),
+    ("search.reindex", "Rebuild public search index", "search"),
+    ("admissions.manage_sessions", "Manage admission sessions", "admissions"),
+    ("admissions.manage_applications", "Manage applications", "admissions"),
+    ("payments.manage_settings", "Manage payment settings", "payments"),
+    ("payments.view_reconciliation", "View payment reconciliation", "payments"),
+    ("payments.refund", "Initiate refund", "payments"),
+    ("billing.view", "View institution subscription and plan limits", "billing"),
+    ("billing.manage", "Manage institution subscription and billing records", "billing"),
+    ("security.view", "View security and privacy readiness", "security"),
+    ("security.manage", "Review security controls and incidents", "security"),
+    ("privacy.view", "View privacy purpose inventory and requests", "privacy"),
+    ("privacy.manage", "Manage privacy purpose inventory and data-subject requests", "privacy"),
+    ("exams.manage", "Manage exam sessions, timetable, seating, and invigilation", "exams"),
+]
+
+# (code, name, scope)
+ROLES = [
+    ("MASTER_SUPER_ADMIN", "Master Super Admin", "platform"),
+    ("MASTER_SUPPORT_ADMIN", "Master Support Admin", "platform"),
+    ("TENANT_ADMIN", "College/University Admin", "tenant"),
+    ("DISCLOSURE_OFFICER", "Public Disclosure Officer", "tenant"),
+    ("DISCLOSURE_APPROVER", "Disclosure Approver", "tenant"),
+    ("CONTENT_EDITOR", "Content Editor", "tenant"),
+    ("ACADEMIC_ADMIN", "Academic Admin", "tenant"),
+    ("DEPARTMENT_ADMIN", "Department Admin / HoD", "department"),
+    ("IQAC_ADMIN", "IQAC Admin", "tenant"),
+    ("FINANCE_ADMIN", "Finance Admin", "tenant"),
+    ("STUDENT_WELFARE_ADMIN", "Student Welfare Admin", "tenant"),
+    ("ADMISSIONS_ADMIN", "Admissions Admin", "tenant"),
+    ("PAYMENT_ADMIN", "Payment Admin", "tenant"),
+    ("EXAM_ADMIN", "Exam Admin", "tenant"),
+    ("FACULTY_STAFF_EDITOR", "Faculty/Staff Editor", "own"),
+]
+
+_DISCLOSURE_AUTHOR = ["disclosures.view", "disclosures.create", "disclosures.edit", "disclosures.submit"]
+_DISCLOSURE_APPROVE = [
+    "disclosures.request_changes", "disclosures.approve", "disclosures.publish",
+    "disclosures.mark_not_applicable", "disclosures.archive",
+]
+_DOCS_BASIC = ["documents.upload", "documents.view_private"]
+_WEBSITE_ADMIN = [
+    "website.view", "website.configure", "website.theme.manage", "website.navigation.manage",
+    "website.footer.manage", "website.homepage.manage", "website.pages.create", "website.pages.edit",
+    "website.pages.review", "website.pages.publish", "website.pages.archive", "website.notices.manage",
+    "website.documents.manage", "website.blocks.manage", "website.compliance.view", "website.compliance.edit",
+    "website.compliance.approve", "website.compliance.publish", "website.preview", "website.rollback",
+    "website.health.view",
+]
+_WEBSITE_EDITOR = [
+    "website.view", "website.homepage.manage", "website.pages.create", "website.pages.edit",
+    "website.notices.manage", "website.documents.manage", "website.blocks.manage", "website.preview", "website.health.view",
+]
+_WEBSITE_REVIEWER = ["website.view", "website.pages.review", "website.compliance.view", "website.preview", "website.health.view"]
+_WEBSITE_PUBLISHER = ["website.view", "website.pages.publish", "website.compliance.publish", "website.preview", "website.rollback", "website.health.view"]
+
+ROLE_GRANTS = {
+    "MASTER_SUPER_ADMIN": "__all__",
+    "MASTER_SUPPORT_ADMIN": [
+        "platform.view_all_audits", "platform.impersonate_support", "tenant.view_settings",
+        "users.view", "roles.view", "disclosures.view", *_DOCS_BASIC, "documents.view_restricted",
+        "people.manage_profiles", "audit.view_tenant", "billing.view", "security.view", "privacy.view", "notifications.view", "notifications.update", "notifications.generate", "search.reindex",
+    ],
+    "TENANT_ADMIN": [
+        "tenant.view_settings", "tenant.update_settings", "tenant.manage_domains",
+        "tenant.update_theme", "tenant.manage_modules",
+        *_WEBSITE_ADMIN,
+        "users.view", "users.invite", "users.update", "users.suspend",
+        "roles.view", "roles.manage",
+        *_DISCLOSURE_AUTHOR, *_DISCLOSURE_APPROVE,
+        *_DOCS_BASIC, "documents.publish", "documents.archive", "documents.view_restricted",
+        "public_pages.create", "public_pages.edit", "public_pages.publish",
+        "notices.create", "notices.publish", "gallery.manage",
+        "academics.manage_departments", "academics.manage_programs", "academics.manage_calendar",
+        "people.manage_profiles", "committees.manage", "contact.manage_directory",
+        "audit.view_tenant", "notifications.view", "notifications.update", "notifications.generate", "search.reindex",
+        "admissions.manage_sessions", "admissions.manage_applications",
+        "payments.manage_settings", "payments.view_reconciliation", "payments.refund", "billing.view", "billing.manage", "security.view", "security.manage", "privacy.view", "privacy.manage", "exams.manage", "notifications.view", "notifications.update",
+    ],
+    "DISCLOSURE_OFFICER": [*_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create", "website.view", "website.compliance.view", "website.compliance.edit", "website.preview", "notifications.view", "notifications.update"],
+    "DISCLOSURE_APPROVER": [
+        "disclosures.view", *_DISCLOSURE_APPROVE,
+        *_DOCS_BASIC, "documents.publish", "documents.archive", "documents.view_restricted", "notifications.view", "notifications.update",
+        "public_pages.publish", "notices.publish", *_WEBSITE_REVIEWER, *_WEBSITE_PUBLISHER,
+    ],
+    "CONTENT_EDITOR": [
+        "disclosures.view", *_DOCS_BASIC,
+        "public_pages.create", "public_pages.edit", "notices.create", "gallery.manage",
+        *_WEBSITE_EDITOR,
+        "contact.manage_directory", "notifications.view", "notifications.update",
+    ],
+    "ACADEMIC_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create",
+        "academics.manage_departments", "academics.manage_programs", "academics.manage_calendar",
+        "people.manage_profiles", "committees.manage", "contact.manage_directory", "exams.manage", "notifications.view", "notifications.update",
+    ],
+    "DEPARTMENT_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create",
+        "academics.manage_departments", "academics.manage_programs", "people.manage_profiles",
+    ],
+    "IQAC_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DISCLOSURE_APPROVE,
+        *_DOCS_BASIC, "documents.publish", "documents.archive", "documents.view_restricted",
+        "notices.create", "people.manage_profiles", "committees.manage", "website.view", "website.compliance.view", "website.compliance.edit", "website.compliance.approve", "website.compliance.publish",
+    ],
+    "FINANCE_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create",
+        "payments.manage_settings", "payments.view_reconciliation", "payments.refund", "billing.view", "billing.manage", "notifications.view", "notifications.update",
+    ],
+    "STUDENT_WELFARE_ADMIN": [*_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create", "committees.manage"],
+    "ADMISSIONS_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create",
+        "admissions.manage_sessions", "admissions.manage_applications",
+    ],
+    "PAYMENT_ADMIN": [
+        "disclosures.view", *_DOCS_BASIC,
+        "payments.manage_settings", "payments.view_reconciliation", "payments.refund", "billing.view", "billing.manage", "notifications.view", "notifications.update",
+    ],
+    "EXAM_ADMIN": [
+        *_DISCLOSURE_AUTHOR, *_DOCS_BASIC, "notices.create",
+        "exams.manage", "notifications.view", "notifications.update",
+    ],
+    "FACULTY_STAFF_EDITOR": [
+        "disclosures.view", "disclosures.edit", "disclosures.submit",
+        *_DOCS_BASIC, "people.manage_profiles",
+    ],
+}

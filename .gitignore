@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.mypy_cache/
+.pytest_cache/
+db.sqlite3
+staticfiles/
+media/
+
+# Node
+node_modules/
+.next/
+out/
+npm-debug.log*
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+.vscode/
+.DS_Store
+
+# TypeScript
+*.tsbuildinfo
+
+# Playwright / Testing
+playwright-report/
+test-results/
+
+# Celery
+celerybeat-schedule*
+
+# Local exports / backups
+_exports/
+

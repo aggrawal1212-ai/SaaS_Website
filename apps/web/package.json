@@ -1,0 +1,46 @@
+{
+  "name": "hei-saas-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "ci": "npm run typecheck && npm run build",
+    "lint": "npm run typecheck",
+    "e2e": "playwright test --config=playwright.config.ts",
+    "e2e:install": "playwright install --with-deps chromium",
+    "e2e:public": "playwright test --config=playwright.config.ts e2e/public-site.smoke.spec.ts e2e/onboarding.smoke.spec.ts",
+    "e2e:dashboard": "playwright test --config=playwright.config.ts e2e/dashboard-authenticated.smoke.spec.ts e2e/platform-admin.smoke.spec.ts",
+    "e2e:local": "bash ../../infra/scripts/local_e2e_smoke.sh",
+    "e2e:reports": "node -e \"console.log(\\\"Playwright reports: playwright-report/ and test-results/\\\")\"",
+    "e2e:public-site": "playwright test --config=playwright.config.ts e2e/public-site.smoke.spec.ts",
+    "e2e:sample-sites": "playwright test --config=playwright.config.ts e2e/institution-type-sample-sites.smoke.spec.ts",
+    "audit:working-copy": "node scripts/audit-working-page-copy.mjs",
+    "e2e:public-final": "playwright test --config=playwright.config.ts e2e/public-site.smoke.spec.ts e2e/institution-type-sample-sites.smoke.spec.ts e2e/public-final-smoke.spec.ts",
+    "audit:route-scope": "node scripts/audit-dashboard-route-guards.mjs",
+    "audit:dashboard-access": "node scripts/audit-dashboard-access-metadata.mjs",
+    "audit:editor-completion": "node scripts/audit-editor-completion.mjs",
+    "audit:content-manager-completion": "node scripts/audit-content-manager-completion.mjs",
+    "e2e:content-manager": "playwright test --config=playwright.config.ts e2e/content-manager-dashboard.smoke.spec.ts",
+    "audit:content-manager-e2e": "node scripts/audit-content-manager-e2e.mjs",
+    "e2e:local-acceptance": "npm run audit:working-copy && npm run audit:route-scope && npm run audit:dashboard-access && npm run audit:editor-completion && npm run audit:content-manager-completion && npm run audit:content-manager-e2e && npm run audit:local-acceptance && npm run audit:playwright-docker && npm run e2e:public-final && npm run e2e:dashboard && npm run e2e:content-manager",
+    "audit:local-acceptance": "node scripts/audit-local-acceptance-readiness.mjs",
+    "audit:playwright-docker": "node scripts/audit-playwright-docker.mjs"
+  },
+  "dependencies": {
+    "next": "^16.2.9",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

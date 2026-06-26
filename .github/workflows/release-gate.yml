@@ -1,0 +1,103 @@
+name: Release Gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target environment: staging or production"
+        required: true
+        default: staging
+        type: choice
+        options:
+          - staging
+          - production
+      release_id:
+        description: "Release identifier"
+        required: true
+      artifact_tag:
+        description: "Immutable backend/frontend image tag"
+        required: true
+      rollback_artifact:
+        description: "Rollback artifact/image tag"
+        required: true
+
+concurrency:
+  group: release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  manual-approval:
+    name: manual-approval
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    steps:
+      - run: echo "Manual environment approval recorded by GitHub Environment gate."
+
+  staging-before-production:
+    name: staging-before-production
+    runs-on: ubuntu-latest
+    needs: manual-approval
+    steps:
+      - run: |
+          if [ "${{ inputs.environment }}" = "production" ]; then
+            echo "Production deployment requires the same artifact to be verified in staging before approval."
+          else
+            echo "Staging release selected."
+          fi
+
+  environment-closeout:
+    name: environment-closeout
+    runs-on: ubuntu-latest
+    needs: staging-before-production
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      DEPLOYMENT_ENVIRONMENT: ${{ inputs.environment }}
+      DEPLOYMENT_RELEASE_ID: ${{ inputs.release_id }}
+      DEPLOYMENT_ARTIFACT_TAG: ${{ inputs.artifact_tag }}
+      DEPLOYMENT_ROLLBACK_REFERENCE: ${{ inputs.rollback_artifact }}
+      DEPLOYMENT_PROVIDER: ${{ vars.DEPLOYMENT_PROVIDER }}
+      DEPLOYMENT_REGION: ${{ vars.DEPLOYMENT_REGION }}
+      API_PUBLIC_URL: ${{ vars.API_PUBLIC_URL }}
+      FRONTEND_BASE_URL: ${{ vars.FRONTEND_BASE_URL }}
+      DEPLOYMENT_WORKER_PROCESS_ENABLED: "1"
+      DEPLOYMENT_MANUAL_APPROVAL_REQUIRED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py p11_deployment_check --environment-only --strict --pretty --settings=config.settings.test
+      - run: python manage.py p11_deployment_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_confidence_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_evidence_bundle --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: P12_E2E_SOURCE_ONLY=1 bash ../../infra/scripts/production_p12_browser_e2e_check.sh
+      - run: P12_STAGING_SMOKE_SOURCE_ONLY=1 bash ../../infra/scripts/production_p12_staging_smoke_check.sh
+      - run: python manage.py p12_release_confidence_check --suites-only --pretty --fail-on-blockers --settings=config.settings.test
+      - name: Generate release evidence bundle
+        run: |
+          python manage.py p12_release_evidence_bundle \
+            --output-dir ../../artifacts/p12/release-evidence \
+            --release-id "${{ inputs.release_id }}" \
+            --artifact-tag "${{ inputs.artifact_tag }}" \
+            --environment "${{ inputs.environment }}" \
+            --pretty \
+            --settings=config.settings.test
+      - name: Upload release evidence bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-bundle
+          path: artifacts/p12/release-evidence
+          if-no-files-found: error
+
+  rollback-artifact:
+    name: rollback-artifact
+    runs-on: ubuntu-latest
+    needs: environment-closeout
+    steps:
+      - run: |
+          echo "Rollback artifact recorded: ${{ inputs.rollback_artifact }}"
+          echo "Actual provider deployment commands should be added after staging validation."

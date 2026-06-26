@@ -1,0 +1,59 @@
+# Production-like container rehearsal template.
+# For real production, prefer managed PostgreSQL/Redis/object storage and inject
+# all secrets through the platform, not this file.
+services:
+  api:
+    build:
+      context: ../../apps/api
+      dockerfile: Dockerfile.production
+    image: ${API_IMAGE:-hei-saas-api:production}
+    env_file:
+      - ./env.production.example
+    environment:
+      RUN_MIGRATIONS_ON_STARTUP: ${RUN_MIGRATIONS_ON_STARTUP:-0}
+      RUN_COLLECTSTATIC: ${RUN_COLLECTSTATIC:-1}
+    command: ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "120"]
+    ports:
+      - "8000:8000"
+    depends_on:
+      - redis
+
+  worker:
+    image: ${API_IMAGE:-hei-saas-api:production}
+    env_file:
+      - ./env.production.example
+    command: ["celery", "-A", "config", "worker", "-l", "info"]
+    depends_on:
+      - redis
+
+  scheduler:
+    image: ${API_IMAGE:-hei-saas-api:production}
+    env_file:
+      - ./env.production.example
+    command: ["celery", "-A", "config", "beat", "-l", "info"]
+    depends_on:
+      - redis
+      - worker
+
+  web:
+    build:
+      context: ../../apps/web
+      dockerfile: Dockerfile.production
+    image: ${WEB_IMAGE:-hei-saas-web:production}
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.example.edu}
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-https://api.example.edu}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+
+volumes:
+  redisdata:

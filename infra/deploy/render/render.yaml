@@ -1,0 +1,50 @@
+# Render blueprint template. Replace names, regions, plan sizes, domains and
+# secret references before use. Do not place plaintext production secrets here.
+services:
+  - type: web
+    name: hei-saas-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile.production
+    dockerContext: ./apps/api
+    plan: standard
+    healthCheckPath: /admin/login/
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: DEPLOYMENT_PROVIDER
+        value: render
+      - key: RUN_MIGRATIONS_ON_STARTUP
+        value: "0"
+
+  - type: worker
+    name: hei-saas-worker
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile.production
+    dockerContext: ./apps/api
+    plan: standard
+    startCommand: celery -A config worker -l info
+    envVars:
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings.production
+      - key: MEDIA_JOBS_DISPATCH_MODE
+        value: celery
+
+  - type: web
+    name: hei-saas-web
+    runtime: docker
+    dockerfilePath: ./apps/web/Dockerfile.production
+    dockerContext: ./apps/web
+    plan: standard
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_PUBLIC_API_URL
+        value: https://api.example.edu
+      - key: INTERNAL_API_URL
+        value: https://api.example.edu
+
+databases:
+  - name: hei-saas-postgres
+    plan: standard
+    databaseName: hei_saas
+    user: hei_saas

@@ -1,0 +1,248 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-system-check:
+    name: backend-system-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py check --settings=config.settings.test
+
+  backend-migration-check:
+    name: backend-migration-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
+
+  backend-tests:
+    name: backend-tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py test tests --settings=config.settings.test -v 2
+
+  frontend-typecheck:
+    name: frontend-typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+
+  frontend-build:
+    name: frontend-build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+
+  source-closeout-gates:
+    name: source-closeout-gates
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py p8_launch_closeout_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p9_observability_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p10_production_closeout_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p11_onboarding_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p11_deployment_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_confidence_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_evidence_bundle --source-only --pretty --fail-on-blockers --settings=config.settings.test
+
+
+  browser-e2e-source-check:
+    name: browser-e2e-source-check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: P12_E2E_SOURCE_ONLY=1 bash infra/scripts/production_p12_browser_e2e_check.sh
+      - run: P12_STAGING_SMOKE_SOURCE_ONLY=1 bash infra/scripts/production_p12_staging_smoke_check.sh
+
+  release-evidence-source-check:
+    name: release-evidence-source-check
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py p12_release_evidence_bundle --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_confidence_check --evidence-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: bash ../../infra/scripts/production_p12_release_evidence_check.sh
+
+  browser-e2e-smoke:
+    name: browser-e2e-smoke
+    runs-on: ubuntu-latest
+    needs: [frontend-build, source-closeout-gates]
+    if: ${{ vars.RUN_BROWSER_E2E == 'true' }}
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm run e2e:install
+      - run: P12_E2E_PUBLIC_ONLY=1 E2E_PUBLIC_TENANT_SLUG=${{ vars.E2E_PUBLIC_TENANT_SLUG || 'demo' }} npm run e2e:public
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-playwright-report
+          path: apps/web/playwright-report
+          if-no-files-found: ignore
+      - name: Upload Playwright test-results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-e2e-test-results
+          path: apps/web/test-results
+          if-no-files-found: ignore
+
+
+  staging-smoke-e2e-runner:
+    name: staging-smoke-e2e-runner
+    runs-on: ubuntu-latest
+    if: ${{ vars.RUN_STAGING_SMOKE_E2E == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: pip install -r apps/api/requirements/local.txt
+      - run: cd apps/web && npm ci
+      - run: P12_E2E_NPM_CI=0 P12_INSTALL_PLAYWRIGHT_BROWSERS=1 bash infra/scripts/local_e2e_smoke.sh
+      - name: Upload staging smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-smoke-e2e-artifacts
+          path: |
+            artifacts/p12
+            apps/web/playwright-report
+            apps/web/test-results
+          if-no-files-found: ignore
+
+
+  release-confidence-matrix:
+    name: release-confidence-matrix
+    runs-on: ubuntu-latest
+    needs: [backend-tests, frontend-build, source-closeout-gates, browser-e2e-source-check, release-evidence-source-check]
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: python manage.py p12_release_confidence_check --source-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_confidence_check --suites-only --pretty --fail-on-blockers --settings=config.settings.test
+      - run: python manage.py p12_release_confidence_check --evidence-only --pretty --fail-on-blockers --settings=config.settings.test
+
+  release-evidence-bundle:
+    name: release-evidence-bundle
+    runs-on: ubuntu-latest
+    needs: [release-evidence-source-check, release-confidence-matrix]
+    if: ${{ vars.GENERATE_RELEASE_EVIDENCE == 'true' }}
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements/local.txt
+      - run: |
+          python manage.py p12_release_evidence_bundle \
+            --output-dir ../../artifacts/p12/release-evidence \
+            --release-id "${{ github.run_id }}" \
+            --artifact-tag "${{ github.sha }}" \
+            --environment ci \
+            --pretty \
+            --settings=config.settings.test
+      - name: Upload release evidence bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence-bundle
+          path: artifacts/p12/release-evidence
+          if-no-files-found: error

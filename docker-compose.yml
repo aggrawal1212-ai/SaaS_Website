@@ -1,0 +1,100 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hei_saas}
+      POSTGRES_USER: ${POSTGRES_USER:-hei_saas}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hei_saas}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hei_saas} -d ${POSTGRES_DB:-hei_saas}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7
+    ports:
+      - "6379:6379"
+
+  api:
+    build: ./apps/api
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      LOCAL_AUTO_SEED_ACCEPTANCE: ${LOCAL_AUTO_SEED_ACCEPTANCE:-1}
+    command: sh scripts/local_api_entrypoint.sh
+    volumes:
+      - ./apps/api:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker:
+    build: ./apps/api
+    command: celery -A config worker -l info
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_JOBS_DISPATCH_MODE: celery
+    volumes:
+      - ./apps/api:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  beat:
+    build: ./apps/api
+    command: celery -A config beat -l info
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      REDIS_URL: redis://redis:6379/0
+      MEDIA_JOBS_DISPATCH_MODE: celery
+      MEDIA_SCHEDULED_JOBS_ENABLED: ${MEDIA_SCHEDULED_JOBS_ENABLED:-0}
+    volumes:
+      - ./apps/api:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      worker:
+        condition: service_started
+
+  web:
+    build: ./apps/web
+    environment:
+      INTERNAL_API_URL: http://api:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-auto}
+      E2E_BASE_URL: ${E2E_DOCKER_BASE_URL:-http://web:3000}
+      NEXT_TELEMETRY_DISABLED: "1"
+      E2E_DOCKER_BASE_URL: ${E2E_DOCKER_BASE_URL:-http://web:3000}
+      E2E_DOCKER: "1"
+      E2E_PUBLIC_TENANT_SLUG: ${E2E_PUBLIC_TENANT_SLUG:-demo}
+      E2E_SKIP_WEB_SERVER: ${E2E_SKIP_WEB_SERVER:-1}
+      E2E_ADMIN_EMAIL: ${E2E_ADMIN_EMAIL:-platform-admin@example.com}
+      E2E_ADMIN_PASSWORD: ${E2E_ADMIN_PASSWORD:-Demo@12345}
+      E2E_TENANT_ADMIN_EMAIL: ${E2E_TENANT_ADMIN_EMAIL:-demo-admin@example.com}
+      E2E_TENANT_ADMIN_PASSWORD: ${E2E_TENANT_ADMIN_PASSWORD:-Demo@12345}
+    volumes:
+      - ./apps/web:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  pgdata:

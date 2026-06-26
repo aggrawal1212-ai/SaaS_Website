@@ -1,0 +1,24 @@
+-- Phase 6 hardening: PostgreSQL Row-Level Security for critical
+-- tenant-owned tables (project plan rule 18.1.4).
+--
+-- Apply per table after migrations exist. The application sets
+-- `app.current_tenant` per request/transaction:
+--   SET LOCAL app.current_tenant = '<tenant uuid>';
+--
+-- Template (replace {table}):
+--
+-- ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;
+-- ALTER TABLE {table} FORCE ROW LEVEL SECURITY;
+-- CREATE POLICY tenant_isolation_{table} ON {table}
+--   USING (tenant_id = current_setting('app.current_tenant')::uuid);
+--
+-- Recommended initial tables:
+--   disclosures_tenantdisclosureitem
+--   disclosures_tenantdisclosureversion
+--   disclosures_tenantdisclosuredocument
+--   documents_fileasset
+--   accounts_tenantusermembership
+--   admissions_application
+--   payments_paymentorder
+--   payments_paymentattempt
+--   audit_auditlog (SELECT policy only; table is append-only)

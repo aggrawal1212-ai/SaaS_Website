@@ -1,0 +1,35 @@
+{
+  "dataset": "staging_smoke_demo",
+  "tenant_slug": "demo",
+  "seed_command": "cd apps/api && python manage.py seed_staging_smoke_data --pretty --settings=config.settings.local_sqlite",
+  "source_seed": "apps.api.apps.core.management.commands.seed_demo_local",
+  "public_routes": [
+    "/demo",
+    "/demo/notices",
+    "/demo/documents",
+    "/demo/disclosures",
+    "/demo/search?q=admission",
+    "/activation-request"
+  ],
+  "authenticated_routes": [
+    "/dashboard",
+    "/dashboard/welcome",
+    "/dashboard/platform/tenants",
+    "/dashboard/platform/security",
+    "/dashboard/platform/billing",
+    "/dashboard/platform/support"
+  ],
+  "browser_commands": [
+    "cd apps/web && npm run e2e:public",
+    "cd apps/web && E2E_ADMIN_EMAIL=demo-admin@example.com E2E_ADMIN_PASSWORD=Demo@12345 npm run e2e:dashboard"
+  ],
+  "artifacts": [
+    "apps/web/playwright-report",
+    "apps/web/test-results",
+    "artifacts/p12/staging-smoke-handoff.json"
+  ],
+  "credentials": {
+    "tenant_admin_email": "demo-admin@example.com",
+    "tenant_admin_password": "Demo@12345"
+  }
+}

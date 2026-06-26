@@ -1,0 +1,30 @@
+# Google Cloud Run service template for the Next.js frontend.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hei-saas-web
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "10"
+    spec:
+      serviceAccountName: hei-saas-runtime@PROJECT_ID.iam.gserviceaccount.com
+      containers:
+        - image: asia-south1-docker.pkg.dev/PROJECT_ID/hei-saas/web:IMAGE_TAG
+          ports:
+            - containerPort: 3000
+          env:
+            - name: NODE_ENV
+              value: production
+            - name: NEXT_PUBLIC_API_URL
+              value: https://api.example.edu
+            - name: INTERNAL_API_URL
+              value: https://api.example.edu
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
